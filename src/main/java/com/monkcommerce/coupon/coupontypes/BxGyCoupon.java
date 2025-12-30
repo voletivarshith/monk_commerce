@@ -26,6 +26,7 @@ public class BxGyCoupon {
     private Map<Integer,JSONObject> allItemsInCart;
     private int buyItemsInCart = 0;
     private int getItemsInCart = 0;
+    private final Map<Integer,Double> productIdVsDiscount = new HashMap<>();
 
     public BxGyCoupon(JSONObject coupon) {
         this.repetationLimit = coupon.getInt(Constants.REPETATION_LIMIT);
@@ -50,46 +51,53 @@ public class BxGyCoupon {
     }
 
     public boolean isCouponApplicable(){
-        if(this.repetationLimit==0){
+        if(this.repetationLimit==0 || this.getQty==0 || this.buyQty==0){
             return false;
         }
         for(int item : this.allItemsInCart.keySet()){
             if(this.buyProducts.contains(item)){
-                this.buyItemsInCart++;
+                this.buyItemsInCart+=this.allItemsInCart.get(item).getInt(Constants.QUANTITY);
             }
             if(this.getProducts.contains(item)){
-                this.getItemsInCart++;
+                this.getItemsInCart+=this.allItemsInCart.get(item).getInt(Constants.QUANTITY);
             }
         }
-        if(getItemsInCart==0){
+        if(this.getItemsInCart==0){
             return false;
         }
-        if(buyItemsInCart>=this.buyQty){
+        if(this.buyItemsInCart>=this.buyQty){
             return true;
         }else{
             return false;
         }
     }
 
+    public Map<Integer,Double> getProductIdVsDiscount(){
+        return this.productIdVsDiscount;
+    }
+
     public JSONObject getCouponApplicabilityDetails(){
-        return new JSONObject().put(Constants.COUPON_ID,this.couponId).put(Constants.TYPE,Constants.CART_COUPON).put(Constants.DISCOUNT,this.getDiscountAmount());
+        return new JSONObject().put(Constants.COUPON_ID,this.couponId).put(Constants.TYPE,Constants.BUYX_GETY_COUPON).put(Constants.DISCOUNT,this.getDiscountAmount());
     }
 
     public double getDiscountAmount(){
-        int eligibleNoOfFreeItems = Math.min(Math.min(this.repetationLimit,this.getQty),(int)Math.floor(this.buyItemsInCart/this.buyQty));
+        int eligibleNoOfFreeItems = Math.min(this.repetationLimit,(int)Math.floor(this.buyItemsInCart/this.buyQty)*this.getQty);
         final int[] ctr ={0};
         final Double[] discount = {0.0};
+        Map<Integer,Double> productIdVsDiscount = new HashMap<>();
         this.allItemsInCart.forEach((key, value) -> {
-            for(int i = 0;i<value.getInt(Constants.QUANTITY);i++){
-                ctr[0]++;
-                discount[0]+=(value.getInt(Constants.PRICE));
-                if(ctr[0]==eligibleNoOfFreeItems){
-                    break;
+            if(this.getProducts.contains(key)){
+                for(int i = 0;i<value.getInt(Constants.QUANTITY);i++){
+                     if(ctr[0]==eligibleNoOfFreeItems){
+                        break;
+                    }
+                    this.productIdVsDiscount.put(key, productIdVsDiscount.getOrDefault(key,0.0)+value.getDouble(Constants.PRICE));
+                    ctr[0]++;
+                    discount[0]+=(value.getInt(Constants.PRICE));
                 }
             }
         });
         return discount[0];
-
     }
 
     public static JSONArray getAllCoupons() throws SQLException{
@@ -156,7 +164,7 @@ public class BxGyCoupon {
     }
 
     public static JSONObject getCouponDetails(int couponId) throws SQLException,JSONException{
-        JSONArray couponDetails = DBUtil.getResultsAsJSONArray("SELECT REPETATION_LIMIT,BUY_QTY,GET_QTY FROM BXGY_COUPON WHERE BXGY_COUPON.COUPON_ID="+couponId);
+        JSONArray couponDetails = DBUtil.getResultsAsJSONArray("SELECT REPETATION_LIMIT,BUY_QTY,GET_QTY,COUPON_ID FROM BXGY_COUPON WHERE BXGY_COUPON.COUPON_ID="+couponId);
         JSONObject couponInfo = couponDetails.getJSONObject(0);
         JSONArray buyItems = DBUtil.getResultsAsJSONArray("SELECT PRODUCT_ID FROM BUY_PRODUCTS_COUPON WHERE BUY_PRODUCTS_COUPON.COUPON_ID="+couponId);
         JSONArray GetItems = DBUtil.getResultsAsJSONArray("SELECT PRODUCT_ID FROM GET_PRODUCTS_COUPON WHERE GET_PRODUCTS_COUPON.COUPON_ID="+couponId);
@@ -170,9 +178,9 @@ public class BxGyCoupon {
             JSONObject item = GetItems.getJSONObject(i);
             allGetItems.put(item.getInt(Constants.PRODUCT_ID));
         }
-        couponInfo.put(Constants.BUY_PRODUCTS, allBuyItems);
-        couponInfo.put(Constants.GET_PRODUCTS, allGetItems);
-        return couponInfo;
+        couponInfo.put(Constants.BUY_ITEMS, allBuyItems);
+        couponInfo.put(Constants.GET_ITEMS, allGetItems);
+        return couponInfo.put(Constants.TYPE,Constants.BUYX_GETY_COUPON);
     }
 
     public static void updateCoupon(int couponId,JSONObject couponDetails) throws SQLException{

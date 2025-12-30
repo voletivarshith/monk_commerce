@@ -61,8 +61,8 @@ public class ProductCoupon {
     }
 
     public static JSONObject getCouponDetails(int couponId) throws SQLException,JSONException{
-        JSONArray couponDetails = DBUtil.getResultsAsJSONArray("SELECT PRODUCT_ID,DISCOUNT FROM PRODUCT_COUPON WHERE PRODUCT_COUPON.COUPON_ID="+couponId);
-        return couponDetails.getJSONObject(0);
+        JSONArray couponDetails = DBUtil.getResultsAsJSONArray("SELECT PRODUCT_ID,DISCOUNT,COUPON_ID FROM PRODUCT_COUPON WHERE PRODUCT_COUPON.COUPON_ID="+couponId);
+        return couponDetails.getJSONObject(0).put(Constants.TYPE,Constants.PRODUCT_COUPON);
     }
     
 }

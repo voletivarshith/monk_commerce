@@ -99,6 +99,6 @@ public class CouponAPI {
         } catch(BadRequestException e){
             return new JSONObject().put(Constants.STATUS.toLowerCase(),HttpServletResponse.SC_BAD_REQUEST).put(Constants.MESSAGE.toLowerCase(),e.getMessage()).toString();
         }
-    }    
+    }
 }
 

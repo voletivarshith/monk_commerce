@@ -35,14 +35,17 @@ public class Coupon {
         }
         JSONObject couponInfo = couponDetails.getJSONObject(0);
         String couponType = CouponType.getCouponType(couponInfo.getInt(Constants.COUPON_TYPE_ID));
+        JSONObject couponExtraDetails = new JSONObject();
         if(couponType.equals(Constants.PRODUCT_COUPON)){
-            JSONObject couponExtraDetails = ProductCoupon.getCouponDetails(couponId);
-            couponInfo.put(Constants.DETAILS, couponExtraDetails);
+            couponExtraDetails = ProductCoupon.getCouponDetails(couponId);
         }else if(couponType.equals(Constants.CART_COUPON)){
-            JSONObject couponExtraDetails = CartCoupon.getCouponDetails(couponId);
-            couponInfo.put(Constants.DETAILS, couponExtraDetails);
+            couponExtraDetails = CartCoupon.getCouponDetails(couponId);
         }else if(couponType.equals(Constants.BUYX_GETY_COUPON)){
-            return BxGyCoupon.getCouponDetails(couponId);
+            couponExtraDetails = BxGyCoupon.getCouponDetails(couponId);
+        }
+        for(Object obj : couponExtraDetails.keySet()){
+            String key = (String)obj;
+            couponInfo.put(key,couponExtraDetails.get(key));
         }
         return couponInfo;
     }

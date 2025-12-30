@@ -4,6 +4,8 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 
+import javax.ws.rs.BadRequestException;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -65,5 +67,60 @@ public class Cart {
             cartValue += (price*quantity);
         }
         return cartValue;
+    }
+
+    public static JSONObject applyCoupon(int couponId,JSONObject payLoad) throws BadRequestException, SQLException{
+        Double cartValue = getCartValue(payLoad);
+        JSONObject couponDetails = Coupon.getCouponDetails(couponId);
+        Map<Integer,JSONObject> productVsInfo = getProductIdVsInfo(payLoad);
+        String couponType = couponDetails.getString(Constants.TYPE);
+        Double discount = 0.0;
+        if(couponType.equals(Constants.CART_COUPON)){
+            CartCoupon cc = new CartCoupon(couponDetails);
+            cc.setCartValue(cartValue);
+            if(cc.isCouponApplicable()){
+                discount = cc.getDiscountAmount();
+            }else{
+                throw new BadRequestException("Coupon not applicable");
+            }
+        }else if(couponType.equals(Constants.PRODUCT_COUPON)){
+                ProductCoupon pc = new ProductCoupon(couponDetails);
+                if(productVsInfo.getOrDefault(pc.getProductId(),null)!=null){
+                    JSONObject productInfo = productVsInfo.get(pc.getProductId());
+                    pc.setProductValue(productInfo.getDouble(Constants.PRICE)*productInfo.getDouble(Constants.QUANTITY));
+                    discount = pc.getDiscount();
+                    for(Object obj : payLoad.getJSONArray(Constants.ITEMS)){
+                        JSONObject item = (JSONObject)obj;
+                        if(item.getInt(Constants.PRODUCT_ID) == pc.getProductId()){
+                            item.put("total_discount",discount);
+                        }else{
+                            item.put("total_discount",0);
+                        }
+                    }
+                }else{
+                    throw new BadRequestException("Coupon not applicable");
+                }
+        }else if(couponType.equals(Constants.BUYX_GETY_COUPON)){
+            BxGyCoupon bxGy = new BxGyCoupon(couponDetails);
+            bxGy.itemsInCart(productVsInfo);
+            if(bxGy.isCouponApplicable()){
+                discount = bxGy.getDiscountAmount();
+                Map<Integer,Double> productIdVsDiscount = bxGy.getProductIdVsDiscount();
+                for(Object obj : payLoad.getJSONArray(Constants.ITEMS)){
+                    JSONObject item = (JSONObject)obj;
+                    if(productIdVsDiscount.getOrDefault(item.getInt(Constants.PRODUCT_ID),0.0)>0){
+                        item.put("total_discount",productIdVsDiscount.get(item.getInt(Constants.PRODUCT_ID)));
+                    }else{
+                        item.put("total_discount",0);
+                    }
+                }
+            }else{
+                throw new BadRequestException("Coupon not applicable");
+            }
+        }
+        payLoad.put("total_price",cartValue);
+        payLoad.put("total_discount",discount);
+        payLoad.put("final_price",cartValue-discount);
+        return payLoad;
     }
 }

@@ -27,10 +27,10 @@ public class CartCoupon {
     }
 
     public boolean isCouponApplicable(){
-        return this.cartValue>this.threshold;
+        return this.cartValue>=this.threshold;
     }
 
-    public Double getDiscount(){
+    public Double getDiscountAmount(){
         return this.cartValue*(this.discount/100);
     }
 
@@ -42,7 +42,7 @@ public class CartCoupon {
         return new JSONObject()
                         .put(Constants.COUPON_ID,this.getCouponId())
                         .put(Constants.TYPE,Constants.CART_COUPON)
-                        .put(Constants.DISCOUNT,this.getDiscount());
+                        .put(Constants.DISCOUNT,this.getDiscountAmount());
     }
 
     public static JSONArray getAllCartCoupons() throws SQLException{
@@ -61,7 +61,7 @@ public class CartCoupon {
     }
     
     public static JSONObject getCouponDetails(int couponId) throws SQLException,JSONException{
-        JSONArray couponDetails = DBUtil.getResultsAsJSONArray("SELECT THRESHOLD,DISCOUNT FROM CART_COUPON WHERE CART_COUPON.COUPON_ID="+couponId);
-        return couponDetails.getJSONObject(0);
+        JSONArray couponDetails = DBUtil.getResultsAsJSONArray("SELECT THRESHOLD,DISCOUNT,COUPON_ID FROM CART_COUPON WHERE CART_COUPON.COUPON_ID="+couponId);
+        return couponDetails.getJSONObject(0).put(Constants.TYPE,Constants.CART_COUPON);
     }
 }
